@@ -24,6 +24,7 @@ describe 'simp_grub' do
               superuser: true,
             )
           }
+          it { is_expected.to create_simp_grub_user_cfg_check('root').with_password(params[:password]) }
         end
 
         context 'with all parameters' do
@@ -79,6 +80,7 @@ describe 'simp_grub' do
 
             it { is_expected.to compile.with_all_deps }
             it { is_expected.not_to contain_grub_user('root') }
+            it { is_expected.not_to contain_simp_grub_user_cfg_check('root') }
           end
 
           context 'without admin parameter' do
@@ -90,6 +92,7 @@ describe 'simp_grub' do
 
             it { is_expected.to compile.with_all_deps }
             it { is_expected.not_to contain_grub_user('root') }
+            it { is_expected.not_to contain_simp_grub_user_cfg_check('root') }
           end
         end
       end

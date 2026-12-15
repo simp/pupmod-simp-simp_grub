@@ -8,6 +8,12 @@
 
 * [`simp_grub`](#simp_grub): Manage common GRUB attributes
 
+### Resource types
+
+#### Private Resource types
+
+* `simp_grub_user_cfg_check`: Warn when GRUB's `user.cfg` sets a password that Puppet overrides
+
 ## Classes
 
 ### <a name="simp_grub"></a>`simp_grub`
@@ -33,6 +39,9 @@ The GRUB administrative password, if not in the hashed form, will be
 converted for you.
 
 * If a password is in PBKDF2 form, then it is assumed to be encrypted.
+* When `$admin` is `root`, this overrides a password set by
+  `grub2-setpassword` or the OS installer. Each Puppet run logs a warning
+  while `user.cfg` holds such a password, unless it is the same one.
 
 ##### <a name="-simp_grub--admin"></a>`admin`
 

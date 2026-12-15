@@ -71,6 +71,10 @@ Both `$password` and `$admin` are **required** parameters with no defaults — t
 
 When `simp_grub__grub2_installed` is true, the class declares a single `grub_user` resource from `puppet/augeasproviders_grub`. Password handling is done entirely by the native type: plaintext passwords are auto-hashed using PBKDF2; passwords already in PBKDF2 format (`grub.pbkdf2.sha512.*`) are passed through unchanged.
 
+### simp_grub_user_cfg_check resource
+
+`lib/puppet/type/simp_grub_user_cfg_check.rb` is a private, read-only type declared next to `grub_user`. When the managed user is `root`, it logs an agent-side warning if GRUB's `user.cfg` (written by `grub2-setpassword` and the installer) holds a different password, since `grub_user` overrides it. It has no properties, so it never reports a change. It must never modify `user.cfg`.
+
 ### Key dependencies
 
 - `puppet/augeasproviders_grub` (>= 6.0.0) — provides the `grub_user` native type; GRUB 1 is not supported
@@ -81,6 +85,7 @@ When `simp_grub__grub2_installed` is true, the class declares a single `grub_use
 
 - `spec/classes/init_spec.rb` — class tests; uses `rspec-puppet` with `simp-rspec-puppet-facts` to iterate over all OS/version combinations from `metadata.json`. Facts include `simp_grub__grub2_installed: true` by default; a separate context covers the `false` case.
 - `spec/unit/facter/simp_grub__grub2_installed_spec.rb` — facter spec; stubs `File.directory?` and `Facter::Core::Execution.which` to test all code paths; includes a non-Linux confine test.
+- `spec/unit/puppet/type/simp_grub_user_cfg_check_spec.rb` — type spec; stubs the GRUB paths and checks when the warning is logged.
 
 Fixtures are cloned per `.fixtures.yml` and installed to `spec/fixtures/modules/` by `rake spec_prep`.
 

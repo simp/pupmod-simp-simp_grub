@@ -1,3 +1,7 @@
+* Tue Dec 15 2026 Mike Riddle <mike@sicura.us> - 2.2.0
+- Warn on each Puppet run when a `root` GRUB password set with
+  `grub2-setpassword` or the OS installer is overridden by `simp_grub::password`
+
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 2.1.0
 - Add support for OpenVox 9
 - Update metadata.json dependency ranges from the Forge

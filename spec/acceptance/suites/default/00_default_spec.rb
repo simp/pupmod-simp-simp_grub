@@ -84,6 +84,45 @@ describe 'simp_grub class' do
             expect(password_entries.first).to match(%r{^password_pbkdf2 admin #{Regexp.escape(pw_hash)}$})
           end
         end
+
+        context 'with a root password in user.cfg' do
+          let(:hieradata) do
+            {
+              'simp_grub::password' => 'test password',
+              'simp_grub::admin'    => 'root',
+            }
+          end
+          let(:user_cfg) do
+            link = on(host, 'test -d /sys/firmware/efi', accept_all_exit_codes: true).exit_code.zero? ? '/etc/grub2-efi.cfg' : '/etc/grub2.cfg'
+            "#{File.dirname(on(host, "readlink -m #{link}").output.strip)}/user.cfg"
+          end
+          let(:warning) { %r{GRUB password for 'root' in #{Regexp.escape(user_cfg)} .*is not in effect} }
+
+          it 'does not warn without user.cfg' do
+            on(host, "rm -f #{user_cfg}")
+            set_hieradata_on(host, hieradata)
+            result = apply_manifest_on(host, manifest, catch_failures: true)
+            expect(result.output).not_to match(warning)
+          end
+
+          it 'warns on every run without reporting a change or editing user.cfg' do
+            on(host, %q(printf 'other password\nother password\n' | grub2-mkpasswd-pbkdf2 | sed -n 's/.* is /GRUB2_PASSWORD=/p' > ) + user_cfg)
+            before = on(host, "cat #{user_cfg}").output
+            expect(before).to match(%r{^GRUB2_PASSWORD=grub\.pbkdf2})
+
+            2.times do
+              result = apply_manifest_on(host, manifest, catch_changes: true)
+              expect(result.output).to match(warning)
+            end
+            expect(on(host, "cat #{user_cfg}").output).to eq(before)
+          end
+
+          it 'does not warn when user.cfg has the same password' do
+            on(host, %q(printf 'test password\ntest password\n' | grub2-mkpasswd-pbkdf2 | sed -n 's/.* is /GRUB2_PASSWORD=/p' > ) + user_cfg)
+            result = apply_manifest_on(host, manifest, catch_changes: true)
+            expect(result.output).not_to match(warning)
+          end
+        end
       end
     end
   end

@@ -8,6 +8,9 @@
 #   converted for you.
 #
 #   * If a password is in PBKDF2 form, then it is assumed to be encrypted.
+#   * When `$admin` is `root`, this overrides a password set by
+#     `grub2-setpassword` or the OS installer. Each Puppet run logs a warning
+#     while `user.cfg` holds such a password, unless it is the same one.
 #
 # @param admin
 #   The administrative username for GRUB 2.
@@ -41,6 +44,10 @@ class simp_grub (
       report_unmanaged => $report_unmanaged_users,
       purge            => $purge_unmanaged_users,
       rounds           => $hash_rounds,
+    }
+
+    simp_grub_user_cfg_check { $admin:
+      password => $password,
     }
   }
 }
