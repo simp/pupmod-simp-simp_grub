@@ -73,7 +73,7 @@ When `simp_grub__grub2_installed` is true, the class declares a single `grub_use
 
 ### simp_grub_user_cfg_check resource
 
-`lib/puppet/type/simp_grub_user_cfg_check.rb` is a private, read-only type declared next to `grub_user`. When the managed user is `root`, it logs an agent-side warning if GRUB's `user.cfg` (written by `grub2-setpassword` and the installer) holds a different password, since `grub_user` overrides it. It has no properties, so it never reports a change. It must never modify `user.cfg`.
+`lib/puppet/type/simp_grub_user_cfg_check.rb` is a private, read-only type declared next to `grub_user`. When the managed user is `root`, it logs an agent-side warning if GRUB's `user.cfg` (written by `grub2-setpassword` and the installer) holds a different password, since `grub_user` overrides it. It requires the `grub_user` resource and only says the password "is not in effect" when the active `grub.cfg` has a literal `root` hash; otherwise (e.g. a first `--noop` run) it says the password will be overridden. It has no properties, so it never reports a change. It must never modify `user.cfg`.
 
 ### Key dependencies
 

@@ -23,6 +23,9 @@ describe Puppet::Type.type(:simp_grub_user_cfg_check) do
     let(:user_cfg) { File.join(tmpdir, 'user.cfg') }
     let(:content) { "GRUB2_PASSWORD=#{pbkdf2('other')}\n" }
     let(:logs) { [] }
+    # The stock 01_users entry, then the one that grub_user adds
+    let(:stock_entry) { "    password_pbkdf2 root ${GRUB2_PASSWORD}\n" }
+    let(:grub_cfg) { "#{stock_entry}password_pbkdf2 root #{pbkdf2('managed')}\n" }
     let(:warnings) { logs.select { |log| log.level == :warning }.map(&:message) }
 
     before :each do
@@ -30,7 +33,8 @@ describe Puppet::Type.type(:simp_grub_user_cfg_check) do
       Puppet[:statefile] = File.join(tmpdir, 'state.yaml')
       Puppet[:transactionstorefile] = File.join(tmpdir, 'transactionstore.yaml')
       Puppet::Util::Log.newdestination(Puppet::Test::LogCollector.new(logs))
-      File.write(user_cfg, content) if content
+      File.binwrite(user_cfg, content) if content
+      File.write(File.join(tmpdir, 'grub.cfg'), grub_cfg) if grub_cfg
       allow(resource).to receive(:user_cfg_path).and_return(user_cfg)
     end
 
@@ -67,7 +71,51 @@ describe Puppet::Type.type(:simp_grub_user_cfg_check) do
 
       it 'is logged in noop mode' do
         apply(noop: true)
-        expect(warnings.size).to eq(1)
+        expect(warnings).to contain_exactly(a_string_including('is not in effect'))
+      end
+    end
+
+    shared_examples 'a warning about a pending override' do
+      [true, false].each do |noop|
+        it "does not call the password ineffective or suggest removing it (noop: #{noop})" do
+          apply(noop: noop)
+          expect(warnings).to contain_exactly(a_string_including('will be overridden once Puppet applies simp_grub::password'))
+          expect(warnings.first).not_to match(%r{not in effect|remove})
+        end
+      end
+    end
+
+    context 'when grub.cfg only has the stock root entry' do
+      let(:grub_cfg) { stock_entry }
+
+      it_behaves_like 'a warning about a pending override'
+    end
+
+    context 'when grub.cfg only has another managed user' do
+      let(:grub_cfg) { "#{stock_entry}password_pbkdf2 admin #{pbkdf2('managed')}\n" }
+
+      it_behaves_like 'a warning about a pending override'
+    end
+
+    context 'when grub.cfg does not exist' do
+      let(:grub_cfg) { nil }
+
+      it_behaves_like 'a warning about a pending override'
+    end
+
+    context 'when user.cfg has invalid UTF-8' do
+      let(:content) { "# \xFF\nGRUB2_PASSWORD=#{pbkdf2('other')}\n" }
+
+      it_behaves_like 'a warning'
+    end
+
+    [2_000_000_000, 2_147_483_648].each do |rounds|
+      context "when user.cfg has a hash with #{rounds} rounds" do
+        let(:content) { "GRUB2_PASSWORD=#{pbkdf2('managed').sub('.1000.', ".#{rounds}.")}\n" }
+
+        before(:each) { expect(OpenSSL::PKCS5).not_to receive(:pbkdf2_hmac).with('managed', anything, rounds, any_args) }
+
+        it_behaves_like 'a warning'
       end
     end
 

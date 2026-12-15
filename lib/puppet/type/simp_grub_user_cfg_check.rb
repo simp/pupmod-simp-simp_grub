@@ -8,7 +8,8 @@ Puppet::Type.newtype(:simp_grub_user_cfg_check) do
     `root` user in `user.cfg`. A `grub_user` resource for `root` takes
     precedence over that file, so the password in it does not work at the GRUB
     prompt. This type logs a warning on every run, including `--noop` runs,
-    while that is the case.
+    while that is the case, or when it will be once Puppet applies the
+    `grub_user` resource.
 
     It never changes the system and never reports a change. `simp_grub` declares
     it; it is not meant to be used directly.
@@ -44,16 +45,30 @@ Puppet::Type.newtype(:simp_grub_user_cfg_check) do
     File.join(File.dirname(grub_cfg), 'user.cfg')
   end
 
-  # @return [String, nil] the password hash set in `user.cfg`, if any
-  def user_cfg_password(path)
-    return unless File.file?(path)
+  # @return [String] the contents of a file, or an empty string if it can't be read
+  def read_file(path)
+    return '' unless File.file?(path)
 
-    value = File.read(path).scan(%r{^\s*GRUB2_PASSWORD=(.*)$}).flatten.last
-    value = value.to_s.strip.delete(%q('"))
-    value unless value.empty?
+    File.read(path).scrub
   rescue SystemCallError => e
     debug("Could not read #{path}: #{e.message}")
-    nil
+    ''
+  end
+
+  # @return [String, nil] the password hash set in `user.cfg`, if any
+  def user_cfg_password(path)
+    value = read_file(path).scan(%r{^\s*GRUB2_PASSWORD=(.*)$}).flatten.last
+    value = value.to_s.strip.delete(%q('"))
+    value unless value.empty?
+  end
+
+  # The stock entry that loads `user.cfg` uses `${GRUB2_PASSWORD}` instead of a
+  # literal hash, so it doesn't match.
+  #
+  # @return [Boolean] whether the active `grub.cfg` overrides the `root` password
+  def override_active?(user_cfg)
+    grub_cfg = File.join(File.dirname(user_cfg), 'grub.cfg')
+    read_file(grub_cfg).match?(%r{^\s*password_pbkdf2\s+root\s+grub\.pbkdf2\.})
   end
 
   # @return [Boolean] whether the managed password is known to match `hash`
@@ -69,6 +84,10 @@ Puppet::Type.newtype(:simp_grub_user_cfg_check) do
     require 'openssl'
 
     rounds, salt, digest = match.captures
+    # Hashing takes time in proportion to the rounds, so don't let a bad value
+    # hold up the run. GRUB's default is 10,000.
+    return false if rounds.to_i > 1_000_000
+
     OpenSSL::PKCS5.pbkdf2_hmac(
       managed, [salt].pack('H*'), rounds.to_i, digest.length / 2, OpenSSL::Digest.new('SHA512')
     ).unpack1('H*').casecmp?(digest)
@@ -81,10 +100,20 @@ Puppet::Type.newtype(:simp_grub_user_cfg_check) do
     hash = user_cfg_password(path)
     return if hash.nil? || same_password?(hash)
 
-    warning(
-      "The GRUB password for 'root' in #{path} (set by grub2-setpassword or the OS installer) is not in effect: " \
-      'simp_grub::password overrides it. To change the GRUB password, set simp_grub::password. ' \
-      "To stop this warning, remove the GRUB2_PASSWORD line from #{path} or set simp_grub::password to its value.",
-    )
+    subject = "The GRUB password for 'root' in #{path} (set by grub2-setpassword or the OS installer)"
+
+    if override_active?(path)
+      warning(
+        "#{subject} is not in effect: simp_grub::password overrides it. " \
+        'To change the GRUB password, set simp_grub::password. ' \
+        "To stop this warning, remove the GRUB2_PASSWORD line from #{path} or set simp_grub::password to its value.",
+      )
+    else
+      # The password in user.cfg may be the only working one, so don't suggest removing it
+      warning(
+        "#{subject} will be overridden once Puppet applies simp_grub::password. " \
+        'To keep it, set simp_grub::password to the value of its GRUB2_PASSWORD line.',
+      )
+    end
   end
 end

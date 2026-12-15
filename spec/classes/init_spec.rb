@@ -24,7 +24,7 @@ describe 'simp_grub' do
               superuser: true,
             )
           }
-          it { is_expected.to create_simp_grub_user_cfg_check('root').with_password(params[:password]) }
+          it { is_expected.to create_simp_grub_user_cfg_check('root').with_password(params[:password]).that_requires('Grub_user[root]') }
         end
 
         context 'with all parameters' do

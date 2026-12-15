@@ -75,7 +75,8 @@ user in `user.cfg`, usually `/boot/grub2/user.cfg`. The users managed by
 
 * If `simp_grub::admin` is `root`, only `simp_grub::password` works. Each Puppet
   run logs a warning while `user.cfg` sets a different password. The file itself
-  is never changed.
+  is never changed. Before `simp_grub::password` is first applied, such as on a
+  `--noop` run, the warning says that the password will be overridden.
 * If `simp_grub::admin` is another user, that user replaces `root` as the GRUB
   superuser, so the password in `user.cfg` can't be used to edit boot entries.
   No warning is logged in this case.
@@ -84,7 +85,7 @@ To change the GRUB password, set `simp_grub::password` instead of running
 `grub2-setpassword`. To keep the password in `user.cfg`, set
 `simp_grub::password` to the `grub.pbkdf2.sha512...` value of its
 `GRUB2_PASSWORD` line. To stop the warning without keeping that password, remove
-the `GRUB2_PASSWORD` line.
+the `GRUB2_PASSWORD` line after Puppet has applied `simp_grub::password`.
 
 If `simp_grub::password` is a PBKDF2 hash, it is compared with `user.cfg` as
 text, so a different hash of the same password also logs the warning.

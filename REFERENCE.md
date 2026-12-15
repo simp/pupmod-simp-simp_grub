@@ -40,8 +40,9 @@ converted for you.
 
 * If a password is in PBKDF2 form, then it is assumed to be encrypted.
 * When `$admin` is `root`, this overrides a password set by
-  `grub2-setpassword` or the OS installer. Each Puppet run logs a warning
-  while `user.cfg` holds such a password, unless it is the same one.
+  `grub2-setpassword` or the OS installer. Each Puppet run, including
+  `--noop` runs, logs a warning while `user.cfg` holds such a password,
+  unless it is the same one.
 
 ##### <a name="-simp_grub--admin"></a>`admin`
 
