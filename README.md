@@ -73,19 +73,22 @@ Passwords that are not in PBKDF2 format will be encrypted for you.
 user in `user.cfg`, usually `/boot/grub2/user.cfg`. The users managed by
 `simp_grub` are loaded after that file, so on a host that applies `simp_grub`:
 
-* If `simp_grub::admin` is `root`, only `simp_grub::password` works. Each Puppet
-  run logs a warning while `user.cfg` sets a different password. The file itself
-  is never changed. Before `simp_grub::password` is first applied, such as on a
-  `--noop` run, the warning says that the password will be overridden.
+* If `simp_grub::admin` is `root`, `simp_grub::password` replaces the password in
+  `user.cfg`. Each Puppet run logs a warning while `user.cfg` sets a different
+  password. The file itself is never changed. Before `simp_grub::password` is
+  first applied, such as on a `--noop` run, the warning says that the password
+  will be overridden.
 * If `simp_grub::admin` is another user, that user replaces `root` as the GRUB
   superuser, so the password in `user.cfg` can't be used to edit boot entries.
   No warning is logged in this case.
 
 To change the GRUB password, set `simp_grub::password` instead of running
-`grub2-setpassword`. To keep the password in `user.cfg`, set
-`simp_grub::password` to the `grub.pbkdf2.sha512...` value of its
-`GRUB2_PASSWORD` line. To stop the warning without keeping that password, remove
-the `GRUB2_PASSWORD` line after Puppet has applied `simp_grub::password`.
+`grub2-setpassword`. To keep the password in `user.cfg`, which also stops the
+warning, set `simp_grub::password` to the `grub.pbkdf2.sha512...` value of its
+`GRUB2_PASSWORD` line.
+
+**Do not remove the `GRUB2_PASSWORD` line from `user.cfg`.** GRUB may stop asking
+for a password without it; see [Limitations](#limitations).
 
 If `simp_grub::password` is a PBKDF2 hash, it is compared with `user.cfg` as
 text, so a different hash of the same password also logs the warning.
@@ -97,6 +100,19 @@ Linux-compatible distributions.
 
 See [metadata.json](./metadata.json) for the full list of supported operating
 systems.
+
+The `grub_user` provider in `augeasproviders_grub` has two problems when
+`simp_grub::admin` is `root`:
+
+* When it first applies the password, it doesn't write the `set superusers` line
+  that makes GRUB ask for one. GRUB then asks for a password only if `user.cfg`
+  has a `GRUB2_PASSWORD` line. Without one, anyone at the console can edit boot
+  entries. Check that `/etc/grub.d/02_puppet_managed_users` has a
+  `set superusers` line. If it doesn't, changing `simp_grub::password` once adds
+  it. Setting `simp_grub::admin` to a user other than `root` avoids the problem.
+* With `simp_grub::purge_unmanaged_users: true`, it can purge its own `root`
+  entry on every run. `simp_grub::password` then never takes effect, and the
+  warning about `user.cfg` keeps saying that its password will be overridden.
 
 ## Development
 

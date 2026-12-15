@@ -102,14 +102,17 @@ Puppet::Type.newtype(:simp_grub_user_cfg_check) do
 
     subject = "The GRUB password for 'root' in #{path} (set by grub2-setpassword or the OS installer)"
 
+    # Never suggest removing the line. `grub_user` can leave out `set superusers`
+    # for `root`, and then GRUB only asks for a password because `01_users` sets
+    # it while `user.cfg` has a password.
     if override_active?(path)
       warning(
         "#{subject} is not in effect: simp_grub::password overrides it. " \
         'To change the GRUB password, set simp_grub::password. ' \
-        "To stop this warning, remove the GRUB2_PASSWORD line from #{path} or set simp_grub::password to its value.",
+        'To stop this warning, set simp_grub::password to the value of the GRUB2_PASSWORD line. ' \
+        'Do not remove that line: GRUB may stop asking for a password without it.',
       )
     else
-      # The password in user.cfg may be the only working one, so don't suggest removing it
       warning(
         "#{subject} will be overridden once Puppet applies simp_grub::password. " \
         'To keep it, set simp_grub::password to the value of its GRUB2_PASSWORD line.',

@@ -54,6 +54,8 @@ describe Puppet::Type.type(:simp_grub_user_cfg_check) do
         transaction = apply
         expect(warnings).to contain_exactly(a_string_matching(%r{'root' in #{Regexp.escape(user_cfg)} .*is not in effect}))
         expect(warnings.first).not_to include('grub.pbkdf2')
+        expect(warnings.first).to include('Do not remove that line')
+        expect(warnings.first).not_to match(%r{(?<!not )remove}i)
         expect(transaction.changed?).to be_empty
         expect(File.read(user_cfg)).to eq(content)
       end
